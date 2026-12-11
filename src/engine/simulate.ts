@@ -94,6 +94,10 @@ export function simulate(p: SimParams, decisions: DecisionId[], opts: SimOptions
   const delay = p.responseDelayH * (d.has('logistica') ? 0.6 : 1)
   const boost = d.has('logistica') ? 1.25 : 1
   const alertT = d.has('comunicacion') ? Math.min(delay, 0.5) : delay
+  const hospitalT = delay + 8
+  const shelterT = delay + 4
+  const energyT = delay + 2
+  const containmentT = p.crisis === 'apagon' ? alertT : delay
   const evacCompliance = d.has('comunicacion') ? 0.85 : 0.65
 
   // ---------- Severidad estática por celda ----------
@@ -129,7 +133,7 @@ export function simulate(p: SimParams, decisions: DecisionId[], opts: SimOptions
     const total = Math.max(1, Math.ceil(I * 6))
     const initial = Math.max(1, Math.ceil(total / 2))
     const cascadeAt = 1.5
-    const contained = d.has('contencion') && alertT < cascadeAt + 1
+    const contained = d.has('contencion') && containmentT <= cascadeAt
     const finalDown = contained ? initial : total
     const baseDur = 4 + 60 * I ** 1.4
     for (let s = 0; s < finalDown; s++) {
@@ -138,7 +142,8 @@ export function simulate(p: SimParams, decisions: DecisionId[], opts: SimOptions
       const repairBoost = d.has('energia') ? 0.45 : 1
       // la reparación solo acelera una vez que arranca la respuesta
       const natural = baseDur * (0.6 + 0.6 * rng())
-      const withCrews = delay + (natural - delay) * repairBoost / boost
+      const repairStart = Math.max(0, energyT - sectorDownAt[sec])
+      const withCrews = repairStart + (natural - repairStart) * repairBoost / boost
       sectorUpAt[sec] = sectorDownAt[sec] + Math.max(2, d.has('energia') ? Math.min(natural, withCrews) : natural)
     }
     if (finalDown > initial) {
@@ -190,20 +195,20 @@ export function simulate(p: SimParams, decisions: DecisionId[], opts: SimOptions
     logDecision(t, 'comunicacion', alertT, 'Se emite la alerta masiva a la población.')
     logDecision(t, 'evacuacion', alertT + 1, p.crisis === 'terremoto' ? 'Comienza el desalojo de edificios dañados.' : 'Comienza la evacuación de las zonas de riesgo.')
     logDecision(t, 'rescate', delay + 1, 'Llegan los equipos de búsqueda y rescate.')
-    logDecision(t, 'contencion', delay, {
+    logDecision(t, 'contencion', containmentT, {
       terremoto: 'Se corta el suministro de gas en la zona afectada.',
       inundacion: 'Se levantan diques temporales y se activan bombas.',
       apagon: 'Se aísla la red para frenar la propagación.',
       emergencia: 'Un equipo especializado trabaja para sellar la fuga.',
     }[p.crisis])
-    logDecision(t, 'hospitales', delay + 8, 'Hospitales de campaña operativos.')
-    logDecision(t, 'albergues', delay + 4, 'Abren los albergues con agua y alimentos.')
-    logDecision(t, 'energia', delay + 2, 'Generadores instalados en hospitales; cuadrillas reparando la red.')
+    logDecision(t, 'hospitales', hospitalT, 'Hospitales de campaña operativos.')
+    logDecision(t, 'albergues', shelterT, 'Abren los albergues con agua y alimentos.')
+    logDecision(t, 'energia', energyT, 'Generadores instalados en hospitales; cuadrillas reparando la red.')
     logDecision(t, 'logistica', delay, 'Fuerzas armadas apoyan con helicópteros y camiones.')
 
     // capacidad hospitalaria
     let cap = cap0 * (1 - hospDamage)
-    if (d.has('hospitales')) cap += cap0 * 1.2 * ramp(t, delay + 8, 12) * boost
+    if (d.has('hospitales')) cap += cap0 * 1.2 * ramp(t, hospitalT, 12) * boost
 
     // evacuación / protección
     const evac = d.has('evacuacion') ? evacCompliance * ramp(t, alertT + 1, 8 / boost) : 0
@@ -219,13 +224,13 @@ export function simulate(p: SimParams, decisions: DecisionId[], opts: SimOptions
         frame[k] = s
         if (s > 0.25) afectados += pop[k]
         desplazados += pop[k] * s ** 2 * 0.6
-        if (s > 0.45) sinLuz += pop[k] * (d.has('energia') ? 1 - 0.7 * ramp(t, delay + 2, 24) : 1 - 0.5 * ramp(t, 12, 60))
+        if (s > 0.45) sinLuz += pop[k] * (1 - Math.max(0.5 * ramp(t, 12, 60), d.has('energia') ? 0.7 * ramp(t, energyT, 24) : 0))
       }
       if (t === 0) {
         for (let k = 0; k < nC; k++) {
           const s = sev0[k]
           dDeaths += pop[k] * vul[k] * 0.0025 * s ** 3
-          dInj += pop[k] * vul[k] * 0.02 * s ** 2 * (d.has('comunicacion') ? 0.95 : 1)
+          dInj += pop[k] * vul[k] * 0.02 * s ** 2 * (d.has('comunicacion') && t >= alertT ? 0.95 : 1)
           atrapados += pop[k] * vul[k] * 0.008 * s ** 3
         }
         D0 = dDeaths
@@ -248,12 +253,12 @@ export function simulate(p: SimParams, decisions: DecisionId[], opts: SimOptions
       }
     } else if (p.crisis === 'inundacion') {
       const peak = 1 - (d.has('contencion') ? 0.3 * ramp(t, delay, 6) : 0)
-      const water = t <= 40 ? Math.min(1, t / 20) : Math.max(0.15, 1 - (t - 40) / (d.has('contencion') ? 22 : 45))
+      const water = t <= 40 ? Math.min(1, t / 20) : Math.max(0.15, 1 - (t - 40) / (d.has('contencion') && t >= delay ? 22 : 45))
       if (t === 20 && !peakFloodLogged) {
         peakFloodLogged = true
         events.push({ t, tipo: 'alerta', texto: 'El río alcanza su nivel máximo; las zonas bajas quedan anegadas.' })
       }
-      const protect = Math.max(evac, d.has('comunicacion') ? 0.25 * ramp(t, alertT, 4) : 0.1)
+      const protect = Math.max(evac, 0.1, d.has('comunicacion') ? 0.25 * ramp(t, alertT, 4) : 0)
       for (let k = 0; k < nC; k++) {
         const s = clamp(sev0[k] * water * peak)
         frame[k] = s
@@ -274,10 +279,13 @@ export function simulate(p: SimParams, decisions: DecisionId[], opts: SimOptions
         if (off) afectados += pop[k]
       }
       if (t > 4) {
-        const prot = (d.has('hospitales') ? 0.5 : 1) * (d.has('energia') ? 0.6 : 1) * (d.has('albergues') ? 0.75 : 1)
+        const hospitalProtection = d.has('hospitales') && t >= hospitalT ? 0.5 : 1
+        const energyProtection = d.has('energia') && t >= energyT ? 0.6 : 1
+        const shelterProtection = d.has('albergues') && t >= shelterT ? 0.75 : 1
+        const prot = hospitalProtection * energyProtection * shelterProtection
         dDeaths += sinLuz * city.vulnerability * 2.2e-7 * prot
       }
-      dInj += sinLuz * 4e-6 * (d.has('comunicacion') ? 0.6 : 1)
+      dInj += sinLuz * 4e-6 * (d.has('comunicacion') && t >= alertT ? 0.6 : 1)
       if (t > 0 && sinLuz === 0 && !allPowerLogged && sectorUpAt.some((u) => u > 0)) {
         allPowerLogged = true
         events.push({ t, tipo: 'exito', texto: 'Se restablece el suministro eléctrico en toda la ciudad.' })
@@ -311,7 +319,7 @@ export function simulate(p: SimParams, decisions: DecisionId[], opts: SimOptions
     }
 
     // desplazados sin refugio
-    const albergados = desplazados * (d.has('albergues') ? 0.85 * ramp(t, delay + 4, 12) * Math.min(1, boost) : 0.15)
+    const albergados = desplazados * (0.15 + (d.has('albergues') ? 0.7 * ramp(t, shelterT, 12) : 0))
     dDeaths += Math.max(0, desplazados - albergados) * 1.5e-6
 
     fallecidos += dDeaths
