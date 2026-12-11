@@ -68,7 +68,7 @@ export default function App() {
   const [hour, setHour] = useState(HOURS)
   const [playing, setPlaying] = useState(false)
   const [tab, setTab] = useState<Tab>('resultados')
-  const [report, setReport] = useState<StrategyReport | null>(null)
+  const [strategyRun, setStrategyRun] = useState<{ params: SimParams; budgetM: number; report: StrategyReport } | null>(null)
   const [thinking, setThinking] = useState(false)
   const [saved, setSaved] = useState<SavedSimulation[]>([])
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle')
@@ -81,8 +81,7 @@ export default function App() {
   const spent = decisions.reduce((a, id) => a + decisionCost(id, city), 0)
   const overBudget = spent > budgetM + 1e-9
 
-  // las estrategias dependen del escenario y del presupuesto
-  useEffect(() => setReport(null), [params, budgetM])
+  const report = strategyRun?.params === params && strategyRun.budgetM === budgetM ? strategyRun.report : null
 
   useEffect(() => {
     if (!playing) return
@@ -125,8 +124,11 @@ export default function App() {
     setThinking(true)
     setTab('estrategias')
     setTimeout(() => {
-      setReport(generateStrategies(params, budgetM))
-      setThinking(false)
+      try {
+        setStrategyRun({ params, budgetM, report: generateStrategies(params, budgetM) })
+      } finally {
+        setThinking(false)
+      }
     }, 30)
   }
 
@@ -159,7 +161,7 @@ export default function App() {
     const { budgetM: b, ...p } = s.params
     setParams(p)
     setDecisions(s.decisions)
-    if (b) setBudgetM(b)
+    if (b !== undefined) setBudgetM(b)
     setHour(HOURS)
     setTab('resultados')
   }
