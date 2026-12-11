@@ -40,8 +40,9 @@ export default function MapView({ result, hour, center, onPick }: Props) {
   return (
     <MapContainer center={[center.lat, center.lng]} zoom={11} className="map" zoomControl={false} attributionControl>
       <TileLayer
-        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        className="dark-tiles"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       />
       <Recenter lat={center.lat} lng={center.lng} />
       <ClickHandler onClick={onPick} />

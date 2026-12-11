@@ -169,3 +169,5 @@ footer { padding: 12px 24px; color: #64748b; font-size: 12px; border-top: 1px so
   .charts, .strategies { grid-template-columns: 1fr; }
   .now { display: none; }
 }
+/* mapa base de OpenStreetMap oscurecido para el tema */
+.dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6); }
