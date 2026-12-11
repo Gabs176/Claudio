@@ -2,7 +2,7 @@
 
 Aplicación web que simula **terremotos, inundaciones, apagones y fugas químicas** sobre ciudades reales, genera **estrategias de respuesta óptimas** y permite **visualizar las consecuencias** de cada decisión hora a hora.
 
-**Demo:** https://gabs176.github.io/claudio/
+**Demo:** https://gabs176.github.io/Claudio/
 
 ## ¿Qué hace?
 
