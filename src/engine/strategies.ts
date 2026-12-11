@@ -36,21 +36,14 @@ export function generateStrategies(p: SimParams, budgetM: number): StrategyRepor
   const baseline = results.find((r) => r.decisions.length === 0)!.kpis
   const vsl = (city.gdpPerCapita * 70) / 1e6 // valor estadístico de una vida, M USD
 
-  const chosen = new Set<string>()
-  const keyOf = (ds: DecisionId[]) => ds.join(',')
-  /** mejor plan según `score`, evitando repetir un plan ya elegido si hay alternativa */
-  const best = (score: (k: Kpis) => number) => {
-    const sorted = [...results].sort((a, b) => score(a.kpis) - score(b.kpis))
-    const pick = sorted.find((r) => !chosen.has(keyOf(r.decisions)) && Number.isFinite(score(r.kpis))) ?? sorted[0]
-    chosen.add(keyOf(pick.decisions))
-    return pick
-  }
+  const best = (score: (k: Kpis) => number) =>
+    results.reduce((pick, plan) => score(plan.kpis) < score(pick.kpis) ? plan : pick)
 
   const vidas = best((k) => k.fallecidos * 1e6 + k.costoRespuestaM)
   const equilibrada = best((k) => k.fallecidos * vsl + k.costoTotalM + k.recuperacionDias * 0.5)
   const saved = (k: Kpis) => baseline.fallecidos - k.fallecidos
   const minGain = saved(vidas.kpis) * 0.6
-  const eficiente = best((k) => (saved(k) >= minGain && k.costoRespuestaM > 0 ? -saved(k) / k.costoRespuestaM : Infinity))
+  const eficiente = best((k) => (saved(k) > 0 && saved(k) >= minGain && k.costoRespuestaM > 0 ? -saved(k) / k.costoRespuestaM : Infinity))
 
   const explain = (decisions: DecisionId[], kpis: Kpis) =>
     decisions
@@ -84,7 +77,14 @@ export function generateStrategies(p: SimParams, budgetM: number): StrategyRepor
     strategies: [
       make('vidas', 'Máxima protección', 'Salva el mayor número de vidas posible con el presupuesto.', vidas),
       make('equilibrada', 'Equilibrada', 'Mejor balance entre vidas, coste económico y recuperación.', equilibrada),
-      make('eficiente', 'Eficiente', 'La que más vidas salva por cada millón invertido.', eficiente),
+      make(
+        'eficiente',
+        'Eficiente',
+        eficiente.decisions.length
+          ? 'La que más vidas salva por millón invertido entre los planes que alcanzan el 60 % del máximo.'
+          : 'Ningún plan dentro del presupuesto reduce las muertes estimadas.',
+        eficiente,
+      ),
     ],
   }
 }
