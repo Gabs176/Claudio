@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell as BarCell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import MapView from './components/MapView'
 import Charts from './components/Charts'
@@ -8,6 +8,8 @@ import { generateStrategies, type StrategyReport } from './engine/strategies'
 import type { CrisisType, DecisionId, Kpis, SimParams } from './engine/types'
 import { compact, hora, money, n } from './lib/format'
 import { listSimulations, saveSimulation, supabase, type SavedSimulation } from './lib/supabase'
+
+const Radiological = lazy(() => import('./components/Radiological'))
 
 type Tab = 'resultados' | 'estrategias' | 'comparar' | 'cronologia' | 'guardadas'
 
@@ -62,6 +64,7 @@ function KpiBar({ k, base }: { k: Kpis; base: Kpis }) {
 }
 
 export default function App() {
+  const [radiological, setRadiological] = useState(false)
   const [params, setParams] = useState<SimParams>(defaultParams)
   const [decisions, setDecisions] = useState<DecisionId[]>(['comunicacion', 'rescate'])
   const [budgetM, setBudgetM] = useState(50)
@@ -189,6 +192,13 @@ export default function App() {
         </div>
       </header>
 
+      <nav className="mode-switch" aria-label="Modo del simulador">
+        <button className="ghost" aria-pressed={!radiological} onClick={() => setRadiological(false)}>Simulador de crisis</button>
+        <button className="ghost" aria-pressed={radiological} onClick={() => setRadiological(true)}>Emergencias radiológicas</button>
+      </nav>
+      {radiological ? (
+        <Suspense fallback={<p role="status">Cargando escenarios…</p>}><Radiological /></Suspense>
+      ) : (
       <main>
         <aside className="panel">
           <section>
@@ -432,6 +442,7 @@ export default function App() {
           </div>
         </section>
       </main>
+      )}
       <footer>
         Modelo simplificado con fines educativos y de planificación. Las cifras son estimaciones de un algoritmo propio, no predicciones oficiales.
       </footer>

@@ -171,3 +171,31 @@ footer { padding: 12px 24px; color: #64748b; font-size: 12px; border-top: 1px so
 }
 /* mapa base de OpenStreetMap oscurecido para el tema */
 .dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6); }
+
+.mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .75rem 1rem 0;
+}
+
+.mode-switch [aria-pressed="true"],
+.radiological-events [aria-pressed="true"] {
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+.radiological h2, .radiological h3 { margin: 0 0 .75rem; }
+.radiological label { display: block; margin-bottom: .75rem; }
+.radiological a { color: #7dd3fc; }
+.radiological li + li { margin-top: .45rem; }
+.radiological-map, .radiological-results { padding: 1rem; }
+.radiological-map .map { height: clamp(260px, 50vh, 480px); }
+.radiological-events { list-style: none; padding: 0; }
+.radiological-events button { width: 100%; text-align: left; }
+.radiological-events span { display: block; margin-top: .25rem; }
+.radiological-table { overflow-x: auto; }
+.radiological-table th, .radiological-table td { text-align: left; }
+
+.radiological .center .panel { position: static; max-height: none; }
+.radiological-map .map { cursor: grab; }
